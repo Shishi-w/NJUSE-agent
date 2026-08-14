@@ -1,0 +1,43 @@
+{
+  "name": "njuse-agent",
+  "version": "0.1.0",
+  "description": "A transparent, testable Coding Agent Harness for AI4SE learning",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "njuse-agent": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
+    "demo": "tsx demo/mechanism-demo.ts"
+  },
+  "keywords": [
+    "coding-agent",
+    "ai4se",
+    "harness",
+    "agent-framework"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/inquirer": "^9.0.10",
+    "@types/node": "^20.0.0",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "eslint": "^8.0.0",
+    "tsx": "^4.23.12",
+    "typescript": "^5.5.0",
+    "vitest": "^1.6.0"
+  },
+  "dependencies": {
+    "commander": "^15.0.0",
+    "express": "^5.2.1",
+    "inquirer": "^9.3.8",
+    "openai": "^4.104.0",
+    "yaml": "^2.9.0"
+  }
+}

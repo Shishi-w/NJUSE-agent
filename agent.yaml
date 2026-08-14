@@ -1,0 +1,35 @@
+# NJUSE Agent 声明式配置。护栏规则留空即使用内置默认（危险命令 deny / 高风险 ask）。
+model:
+  provider: deepseek        # deepseek | mock（mock 仅用于离线测试/演示）
+  model: deepseek-chat
+  maxTokens: 4096
+  temperature: 0.1
+
+loop:
+  maxSteps: 50
+  maxHistoryTokens: 8000
+
+# guard 省略时使用内置默认规则库（DEFAULT_DANGEROUS_PATTERNS / DEFAULT_APPROVAL_PATTERNS）
+
+permissions:
+  rules:
+    read_file: allow
+    write_file: ask
+    run_tests: allow
+    shell:
+      default: ask
+      allowlist:
+        - npm test
+        - npm run
+        - git status
+        - git diff
+        - git log
+        - ls
+        - cat
+
+sandbox:
+  mode: direct             # direct | docker
+
+memory:
+  projectMemoryPath: .njuse-memory
+  maxTokens: 2000
