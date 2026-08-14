@@ -1,0 +1,16 @@
+# NJUSE Agent CI。unit-test job 是交付清单的硬性要求（§五.6）。
+image: node:20
+
+stages:
+  - test
+
+unit-test:
+  stage: test
+  script:
+    - npm ci
+    - npm run typecheck
+    - npm test
+  cache:
+    key: $CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
