@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NJUSE Agent · Coding Agent Harness</title>
+  <style>
+    :root {
+      --bg: #0d0e12;
+      --panel: #16181f;
+      --border: #262a35;
+      --text: #e6e8ee;
+      --muted: #8b90a0;
+      --accent: #5e6ad2;
+      --accent-hover: #6c78e0;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 16px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+    header .badge {
+      font-family: var(--mono); font-size: 11px; color: var(--muted);
+      border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px;
+    }
+    main { flex: 1; display: flex; flex-direction: column; padding: 20px 24px; gap: 16px; overflow: hidden; }
+    .controls { display: flex; gap: 10px; }
+    input[type="text"] {
+      flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); padding: 10px 14px; font-size: 14px; outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      background: var(--accent); color: #fff; border: none; border-radius: 8px;
+      padding: 10px 18px; font-size: 14px; font-weight: 500; cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    button.deny { background: var(--danger); }
+    button.approve { background: var(--ok); color: #0d0e12; }
+    .log {
+      flex: 1; overflow-y: auto; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px; font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
+    }
+    .log .entry { margin-bottom: 6px; white-space: pre-wrap; word-break: break-word; }
+    .log .status { color: var(--muted); }
+    .log .step { color: var(--accent); }
+    .log .ok { color: var(--ok); }
+    .log .blocked { color: var(--warn); }
+    .log .failed { color: var(--danger); }
+    .approval {
+      display: none; background: #241a0b; border: 1px solid #6b5413; border-radius: 10px;
+      padding: 16px; margin-bottom: 12px;
+    }
+    .approval.visible { display: block; }
+    .approval .reason { font-family: var(--mono); font-size: 13px; margin-bottom: 12px; color: var(--warn); }
+    .approval .actions { display: flex; gap: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>NJUSE Agent</h1>
+    <span class="badge">Coding Agent Harness</span>
+    <span class="badge">Agent = LLM + Harness</span>
+  </header>
+  <main>
+    <div class="approval" id="approval">
+      <div class="reason" id="approvalReason"></div>
+      <div class="actions">
+        <button class="approve" onclick="respondApproval(true)">允许</button>
+        <button class="deny" onclick="respondApproval(false)">拒绝</button>
+      </div>
+    </div>
+    <div class="controls">
+      <input id="task" type="text" placeholder="输入编码任务，例如：修复 src/auth.ts 的登录 500 错误" />
+      <button onclick="run()">运行</button>
+      <button class="ghost" onclick="clearLog()">清空</button>
+    </div>
+    <div class="log" id="log"></div>
+  </main>
+
+  <script>
+    const logEl = document.getElementById('log');
+    const approvalEl = document.getElementById('approval');
+    const approvalReason = document.getElementById('approvalReason');
+
+    function append(html, cls) {
+      const div = document.createElement('div');
+      div.className = 'entry ' + (cls || '');
+      div.textContent = html;
+      logEl.appendChild(div);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function clearLog() { logEl.innerHTML = ''; }
+
+    function run() {
+      const task = document.getElementById('task').value.trim();
+      if (!task) return;
+      clearLog();
+      append('▸ 提交任务: ' + task, 'status');
+      fetch('/api/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task }),
+      }).catch((e) => append('请求失败: ' + e.message, 'failed'));
+    }
+
+    function respondApproval(approved) {
+      approvalEl.classList.remove('visible');
+      fetch('/api/hitl/respond', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approved }),
+      });
+    }
+
+    const es = new EventSource('/api/stream');
+    es.addEventListener('step', (e) => {
+      const rec = JSON.parse(e.data);
+      for (const call of rec.toolCalls || []) {
+        const args = JSON.stringify(call.arguments || {});
+        if (call.blocked) {
+          append(`[step ${rec.step}] ✗ ${call.name} ${args} → BLOCKED: ${call.blockReason}`, 'blocked');
+        } else {
+          append(`[step ${rec.step}] ✓ ${call.name} ${args}`, 'step');
+        }
+      }
+      for (const v of rec.validations || []) {
+        if (!v.passed) append('  ⚠ ' + v.summary, 'failed');
+      }
+    });
+    es.addEventListener('approval_required', (e) => {
+      const data = JSON.parse(e.data);
+      approvalReason.textContent = '需要审批：' + data.reason;
+      approvalEl.classList.add('visible');
+    });
+    es.addEventListener('status', (e) => append(JSON.parse(e.data).message, 'status'));
+    es.addEventListener('done', (e) => {
+      const r = JSON.parse(e.data);
+      append('✔ 完成: ' + r.text, 'ok');
+    });
+    es.addEventListener('error', (e) => {
+      try { append('✗ 错误: ' + JSON.parse(e.data).message, 'failed'); } catch {}
+    });
+  </script>
+</body>
+</html>
